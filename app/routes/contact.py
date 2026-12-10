@@ -1,13 +1,16 @@
+import logging
 from datetime import datetime, timezone
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 from app.models import ContactRequest, ContactResponse
 from app.database import get_collection
+from app.limiter import limiter
 
 router = APIRouter()
 
 
 @router.post("/contact", response_model=ContactResponse)
-async def submit_contact(data: ContactRequest):
+@limiter.limit("3/minute")
+async def submit_contact(request: Request, data: ContactRequest):
     """Receive a business contact form submission and save to MongoDB."""
     collection = get_collection("business_contact_enquiries")
 
@@ -26,7 +29,8 @@ async def submit_contact(data: ContactRequest):
     except HTTPException:
         raise
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Database error: {str(e)}")
+        logging.getLogger("vtissue.contact").error(f"Contact submission failed: {e}")
+        raise HTTPException(status_code=500, detail="Unable to submit your enquiry. Please try again later.")
 
     return ContactResponse(
         success=True,

@@ -1,7 +1,8 @@
 import re
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
 from app.models import TrackOrderRequest, TrackOrderResponse, TrackingMilestone
 from app.database import get_collection
+from app.limiter import limiter
 
 router = APIRouter()
 
@@ -14,7 +15,8 @@ def normalize_mobile(mobile: str) -> str:
 
 
 @router.post("/track-order", response_model=TrackOrderResponse)
-async def track_order(data: TrackOrderRequest):
+@limiter.limit("10/minute")
+async def track_order(request: Request, data: TrackOrderRequest):
     """Look up an order by Order ID and Mobile Number."""
     collection = get_collection("order_tracking")
 

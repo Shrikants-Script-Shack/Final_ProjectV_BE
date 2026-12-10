@@ -12,6 +12,8 @@ async def connect_db():
     db = client[settings.DATABASE_NAME]
     # Verify connection
     await client.admin.command("ping")
+    # Ensure indexes
+    await db["users"].create_index("email", unique=True)
     print(f"Connected to MongoDB database: {settings.DATABASE_NAME}")
 
 
