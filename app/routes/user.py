@@ -14,11 +14,22 @@ async def list_orders(user=Depends(get_current_user)):
     orders_col = get_collection("customer_orders")
     tracking_col = get_collection("order_tracking")
 
+    # Fetch all orders in one query
     cursor = orders_col.find({"customer.email": user["email"]}).sort("created_at", -1)
+    orders_list = await cursor.to_list(length=100)
+
+    if not orders_list:
+        return {"orders": []}
+
+    # Bulk fetch all tracking docs in ONE query (fixes N+1)
+    order_ids = [o["order_id"] for o in orders_list]
+    tracking_cursor = tracking_col.find({"order_id": {"$in": order_ids}})
+    tracking_docs = await tracking_cursor.to_list(length=100)
+    tracking_map = {t["order_id"]: t for t in tracking_docs}
 
     orders = []
-    async for order in cursor:
-        tracking = await tracking_col.find_one({"order_id": order["order_id"]})
+    for order in orders_list:
+        tracking = tracking_map.get(order["order_id"])
         orders.append(
             {
                 "order_id": order["order_id"],
